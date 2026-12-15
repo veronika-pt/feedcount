@@ -1,6 +1,7 @@
 {
 	"name": "FeedCount",
 	"short_name": "FeedCount",
+	"description": "Daily formula planning estimate.",
 	"start_url": "./app",
 	"scope": "./",
 	"display": "standalone",
