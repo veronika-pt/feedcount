@@ -131,7 +131,7 @@
 			{#if onboarding && step === 1}
 				<section class="form-section">
 					<p class="helper-text">
-						FeedCount helps estimate daily formula intake for babies up to 12 months old. Add your
+						FeedCount helps estimate daily formula intake for babies under 12 months. Add your
 						baby’s details and the bottle sizes you normally use. You can change everything later in
 						Settings.
 					</p>

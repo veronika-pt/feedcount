@@ -17,7 +17,12 @@ export function getCompletedAgeMonths(birthDate, referenceDate = new Date()) {
 
 	const birth = new Date(`${birthDate}T00:00:00`);
 
-	if (Number.isNaN(birth.getTime())) {
+	if (
+		!Number.isFinite(birth.getTime()) ||
+		!Number.isFinite(referenceDate.getTime()) ||
+		birth > referenceDate ||
+		birth.getDate() !== Number(birthDate.slice(-2))
+	) {
 		return null;
 	}
 
@@ -29,5 +34,5 @@ export function getCompletedAgeMonths(birthDate, referenceDate = new Date()) {
 		months -= 1;
 	}
 
-	return Math.max(0, months);
+	return months;
 }

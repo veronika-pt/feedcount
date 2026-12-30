@@ -1,37 +1,13 @@
 import { infantEnergyRequirements } from '$lib/data/energyRequirements.js';
-
 /**
- * @typedef {import('$lib/data/energyRequirements.js').BabySex} BabySex
- * @typedef {import('$lib/data/energyRequirements.js').FeedingReferenceType} FeedingReferenceType
- */
-
-/**
- * Finds kcal/kg/day for an infant by completed age in months, sex and reference type.
- *
  * @param {number} ageMonths
- * @param {BabySex} babySex
- * @param {FeedingReferenceType} referenceType
- * @returns {number | null}
+ * @param {import('$lib/data/setupDefaults.js').BabySex} babySex
  */
-export function getEnergyRequirementKcalPerKg(ageMonths, babySex, referenceType) {
-	if (!Number.isFinite(ageMonths) || ageMonths < 0) {
-		return null;
-	}
-
-	const ageBand = infantEnergyRequirements.find(
-		(requirement) =>
-			ageMonths >= requirement.ageMonthsMin && ageMonths < requirement.ageMonthsMax
-	);
-
-	if (!ageBand) {
-		return null;
-	}
-
-	const reference = ageBand[referenceType];
-
-	if (!reference) {
-		return null;
-	}
-
-	return reference[babySex] ?? null;
+export function getEnergyRequirementKcalPerKg(ageMonths, babySex) {
+	if (!Number.isInteger(ageMonths)) return null;
+	const row = infantEnergyRequirements[ageMonths];
+	if (!row) return null;
+	// Average is derived by FeedCount. Keep half units until rounding daily kcal.
+	if (babySex === 'unspecified') return (row.male + row.female) / 2;
+	return babySex === 'male' || babySex === 'female' ? row[babySex] : null;
 }

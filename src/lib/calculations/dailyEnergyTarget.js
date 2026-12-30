@@ -39,7 +39,7 @@ export function getDailyEnergyTarget(input, referenceDate = new Date()) {
 		return null;
 	}
 
-	const kcalPerKgPerDay = getEnergyRequirementKcalPerKg(ageMonths, input.babySex, 'formulaFed');
+	const kcalPerKgPerDay = getEnergyRequirementKcalPerKg(ageMonths, input.babySex);
 
 	if (kcalPerKgPerDay === null) {
 		return null;

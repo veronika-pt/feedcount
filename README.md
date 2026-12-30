@@ -43,13 +43,11 @@ FeedCount is not medical advice.
 
 ## Reference data
 
-FeedCount uses reference energy requirement values from the Food and Agriculture Organization of the United Nations (FAO) report:
+FeedCount uses [EFSA Journal 2013;11(10):3408, §4.1, Table 1, p. 13](https://doi.org/10.2903/j.efsa.2013.3408). Each completed month from birth to under 12 months selects one boys’ or girls’ coefficient in kcal/kg/day. EFSA provides no mean column. Average (stored as `unspecified`) uses the arithmetic mean without intermediate rounding.
 
-**Human energy requirements: Report of a Joint FAO/WHO/UNU Expert Consultation**
+Applying a population coefficient to current weight is a FeedCount approximation. Round daily kcal first, then divide by kcal per 100 ml of prepared formula, multiply by 100 and round to whole ml. No interpolation or extra growth allowance is applied. These estimates are neither individual prescriptions nor feeding limits.
 
-Only the **Formula-fed** column of [Table 3.3](https://www.fao.org/4/y5686e/y5686e05.htm) is used. Legacy `mixed` profiles are interpreted as `formulaOnly` on load, preserving other settings. Rows 1–12 map to age intervals 0–1 through 11–12 months; the final row is retained at 12 completed months.
-
-These values are used as a reference for estimating daily energy needs by age, sex, and weight. The app then converts the estimated energy need into formula volume using the formula’s kcal per 100 ml value.
+The switch from FAO can change estimates with identical settings. Existing users can reopen the update from Daily estimate. A separate local marker records dismissal or first setup. Legacy mixed profiles retain their data in formula-only mode. From the first birthday, profiles remain stored without estimates or bottle suggestions.
 
 The estimate converts the full daily energy requirement into formula volume. It does not subtract energy from complementary foods or breast milk, and therefore is not a required milk intake for a baby eating solids.
 

@@ -1,5 +1,5 @@
 import { defaultSetup } from '$lib/data/setupDefaults.js';
-import { validateSetup } from '$lib/validation/setupValidation.js';
+import { hasCompleteProfile } from '$lib/validation/setupValidation.js';
 
 const SETUP_STORAGE_KEY = 'feedcount-setup';
 
@@ -44,9 +44,9 @@ function toValidSetup(value) {
 		value
 	);
 	// Validate the stored fields before adding defaults: defaults are not evidence of setup.
-	const isConfigured = validateSetup(
+	const isConfigured = hasCompleteProfile(
 		/** @type {import('$lib/data/setupDefaults.js').FeedCountSetup} */ (partialSetup)
-	).isValid;
+	);
 	const onboardingCompleted = Object.hasOwn(partialSetup, 'onboardingCompleted')
 		? partialSetup.onboardingCompleted === true
 		: isConfigured;

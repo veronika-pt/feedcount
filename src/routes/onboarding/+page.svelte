@@ -1,4 +1,5 @@
 <script>
+	import { acknowledgeCalculation } from '$lib/storage/calculationNotice.js';
 	import SetupForm from '$lib/components/SetupForm.svelte';
 	import { setup, saveSetupForm } from '$lib/stores/setupStore.js';
 
@@ -8,7 +9,9 @@
 	 */
 	function finishSetup(nextSetup, baseline) {
 		// The save boundary also handles setup completed elsewhere. The layout opens Home.
-		return saveSetupForm(nextSetup, baseline, { onboarding: true });
+		const result = saveSetupForm(nextSetup, baseline, { onboarding: true });
+		if (result.status === 'saved') acknowledgeCalculation(true);
+		return result;
 	}
 </script>
 

@@ -27,7 +27,7 @@ function isValidBirthDate(value) {
  * @param {Date} [referenceDate]
  * @returns {ValidationResult}
  */
-export function validateBabyDetails(setup, referenceDate = new Date()) {
+function validateProfileFields(setup, referenceDate = new Date()) {
 	const messages = [];
 	if (!isValidBirthDate(setup.birthDate)) {
 		messages.push('Enter a valid date of birth.');
@@ -40,9 +40,14 @@ export function validateBabyDetails(setup, referenceDate = new Date()) {
 	if (!isPositiveNumber(setup.currentWeightKg)) {
 		messages.push('Add your baby’s current weight.');
 	}
-	// Use the existing age calculation and supported energy reference bands.
-	if (messages.length === 0 && getDailyEnergyTarget(setup, referenceDate) === null) {
-		messages.push('FeedCount estimates formula intake for babies up to 12 months old.');
+	return { isValid: messages.length === 0, messages };
+}
+
+/** @param {FeedCountSetup} setup @param {Date} [referenceDate] */
+export function validateBabyDetails(setup, referenceDate = new Date()) {
+	const { messages } = validateProfileFields(setup, referenceDate);
+	if (!messages.length && getDailyEnergyTarget(setup, referenceDate) === null) {
+		messages.push('FeedCount estimates formula intake for babies under 12 months.');
 	}
 	return { isValid: messages.length === 0, messages };
 }
@@ -60,9 +65,9 @@ export function validateFormulaDetails(setup) {
  * @param {Date} [referenceDate]
  * @returns {ValidationResult}
  */
-export function validateSetup(setup, referenceDate = new Date()) {
+function validateFields(setup, referenceDate = new Date(), checkAge = true) {
 	const messages = [
-		...validateBabyDetails(setup, referenceDate).messages,
+		...(checkAge ? validateBabyDetails : validateProfileFields)(setup, referenceDate).messages,
 		...validateFormulaDetails(setup).messages
 	];
 	if (!Array.isArray(setup.bottleSizesMl) || setup.bottleSizesMl.length === 0) {
@@ -71,4 +76,14 @@ export function validateSetup(setup, referenceDate = new Date()) {
 		messages.push('Bottle sizes must be positive prepared formula volumes.');
 	}
 	return { isValid: messages.length === 0, messages };
+}
+
+/** @param {FeedCountSetup} setup @param {Date} [referenceDate] */
+export function validateSetup(setup, referenceDate = new Date()) {
+	return validateFields(setup, referenceDate);
+}
+// A birthday does not undo a previously completed setup.
+/** @param {FeedCountSetup} setup */
+export function hasCompleteProfile(setup) {
+	return validateFields(setup, new Date(), false).isValid;
 }

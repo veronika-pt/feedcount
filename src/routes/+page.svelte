@@ -92,8 +92,8 @@
 						<dt><span>02</span> Energy factor</dt>
 						<dd>
 							A reference value for age and sex, in kcal/kg/day, from <a
-								href="https://www.fao.org/4/y5686e/y5686e05.htm">FAO/WHO/UNU Table 3.3</a
-							>.
+								href="https://doi.org/10.2903/j.efsa.2013.3408">EFSA Table 1</a
+							>. Applying this group value to your baby’s weight is a FeedCount approximation.
 						</dd>
 					</div>
 					<div>

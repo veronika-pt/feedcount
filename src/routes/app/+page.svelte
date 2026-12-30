@@ -1,4 +1,14 @@
 <script>
+	import { noticeState, acknowledgeCalculation } from '$lib/storage/calculationNotice.js';
+	/** @type {HTMLDialogElement} */
+	let notice;
+	let returning = $state(false);
+	let today = $state(new Date());
+	const expired = $derived((getCompletedAgeMonths($setup.birthDate, today) ?? 0) >= 12);
+	function refreshDate() {
+		today = new Date();
+	}
+
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import DailyInput from '$lib/components/DailyInput.svelte';
@@ -20,11 +30,11 @@
 
 	const dailyInputState = createDailyInputState();
 
-	const setupValidation = $derived(validateSetup($setup));
+	const setupValidation = $derived(validateSetup($setup, today));
 	const dailyInputValidation = $derived(validateDailyInput(dailyInputState.dailyInput));
 	const canShowResults = $derived(setupValidation.isValid && dailyInputValidation.isValid);
 
-	const dailyEnergyTarget = $derived(canShowResults ? getDailyEnergyTarget($setup) : null);
+	const dailyEnergyTarget = $derived(canShowResults ? getDailyEnergyTarget($setup, today) : null);
 	const dailyFormulaTargetMl = $derived(
 		canShowResults
 			? getDailyFormulaTargetMl(dailyEnergyTarget?.kcalPerDay, $setup.formulaKcalPer100ml)
@@ -65,6 +75,15 @@
 
 	onMount(() => {
 		dailyInputState.load();
+		const status = noticeState();
+		returning = status !== 'new';
+		if (status === 'pending' && setupValidation.isValid) notice.showModal();
+		document.addEventListener('visibilitychange', refreshDate);
+		const timer = setInterval(refreshDate, 60000);
+		return () => {
+			clearInterval(timer);
+			document.removeEventListener('visibilitychange', refreshDate);
+		};
 	});
 
 	/**
@@ -122,7 +141,7 @@
 	 * @returns {string}
 	 */
 	function formatAgeLabel(birthDate) {
-		const completedAgeMonths = getCompletedAgeMonths(birthDate);
+		const completedAgeMonths = getCompletedAgeMonths(birthDate, today);
 
 		if (completedAgeMonths === null) {
 			return '';
@@ -165,7 +184,16 @@
 
 	<DailyInput dailyInput={dailyInputState.dailyInput} onChange={dailyInputState.update} />
 
-	{#if !setupValidation.isValid}
+	{#if expired}
+		<section class="card">
+			<h2>For babies under 12 months</h2>
+			<p class="body-text">
+				Estimates and bottle suggestions end on the first birthday. Your saved settings are still
+				available.
+			</p>
+			<a href={resolve('/settings')}>Open Settings</a>
+		</section>
+	{:else if !setupValidation.isValid}
 		<section class="card">
 			<p class="card-title">Complete your setup</p>
 			<p class="body-text">Add the missing setup details in Settings to see today’s estimate.</p>
@@ -196,7 +224,8 @@
 
 			{#if isAboveFormulaEstimate}
 				<p class="body-text">
-					Today’s entered formula is above the estimate. Use it as a practical guide.
+					Today’s intake is above the estimate. This is not a feeding limit. Follow your baby’s
+					hunger and fullness cues.
 				</p>
 			{:else}
 				<p class="body-text">This is an estimate, not a medical target.</p>
@@ -206,7 +235,11 @@
 		<section class="card quiet-card">
 			<p class="card-title">Suggested bottle split</p>
 
-			{#if dailyInputState.dailyInput.formulaFeedsLeftToday <= 0}
+			{#if remainingFormulaMl === 0}
+				<p class="body-text">
+					There’s no remaining estimate to split. Zero does not mean you need to stop feeding.
+				</p>
+			{:else if dailyInputState.dailyInput.formulaFeedsLeftToday <= 0}
 				<p class="body-text">Add feeds left to see bottle ideas.</p>
 			{:else if primaryBottleDistributionSuggestion}
 				<div class="suggestions">
@@ -273,6 +306,9 @@
 			{#if dailyEstimateMetadata.length > 0}
 				<p class="estimate-metadata">{dailyEstimateMetadata.join(' • ')}</p>
 			{/if}
+			<button class="explain" onclick={() => notice.showModal()}
+				>{returning ? 'Why has my estimate changed?' : 'How is this calculated?'}</button
+			>
 		</section>
 	{:else}
 		<section class="card">
@@ -283,6 +319,48 @@
 		</section>
 	{/if}
 
+	<dialog
+		bind:this={notice}
+		aria-labelledby="notice-title"
+		onclose={() => {
+			if (returning) acknowledgeCalculation();
+		}}
+		onpointerdown={(event) => {
+			if (event.target === notice) notice.close();
+		}}
+	>
+		<div class="notice-body">
+			<button class="dismiss" aria-label="Close" onclick={() => notice.close()}>×</button>
+			<h2 id="notice-title">
+				{returning ? 'We’ve updated our calculations' : 'How we calculate your estimate'}
+			</h2>
+			{#if returning}
+				<p>
+					FeedCount now uses energy reference values from the <a
+						href="https://onlinelibrary.wiley.com/doi/pdfdirect/10.2903/j.efsa.2013.3408#page=14"
+						target="_blank"
+						rel="noopener noreferrer"
+						title="Table 1, page 14 (PDF, opens in a new tab)"
+						>European Food Safety Authority (EFSA)</a
+					>
+					in place of FAO values.
+				</p>
+				<p>Your estimate may have changed. Your saved settings and feeding data are unchanged.</p>
+			{:else}
+				<p>
+					We multiply an <a
+						href="https://onlinelibrary.wiley.com/doi/pdfdirect/10.2903/j.efsa.2013.3408#page=14"
+						target="_blank"
+						rel="noopener noreferrer"
+						title="Table 1, page 14 (PDF, opens in a new tab)">EFSA</a
+					> average for age and sex by your baby’s weight, then convert the estimated daily calories to
+					ml using the calories per 100 ml of prepared formula.
+				</p>
+			{/if}
+			<p>This estimate is a guide, not a feeding limit.</p>
+			<button class="confirm" onclick={() => notice.close()}>Got it</button>
+		</div>
+	</dialog>
 	<details class="card about-card">
 		<summary>About FeedCount</summary>
 
@@ -293,10 +371,12 @@
 			</p>
 
 			<p>
-				The reference energy values are based on the Human energy requirements:
-				<a href="https://www.fao.org/4/y5686e/y5686e05.htm" target="_blank" rel="noreferrer">
-					Report of a Joint FAO/WHO/UNU Expert Consultation
-				</a>, which provides infant energy requirements by age, weight, and sex.
+				FeedCount applies population averages from <a
+					href="https://doi.org/10.2903/j.efsa.2013.3408"
+					target="_blank"
+					rel="noreferrer">EFSA Table 1</a
+				> to your baby’s current weight. This is our approximation. Average uses the mean of the boys’
+				and girls’ values.
 			</p>
 
 			<p>
@@ -315,6 +395,66 @@
 </main>
 
 <style>
+	.notice-body a {
+		color: inherit;
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+	dialog {
+		padding: 0;
+		border: none;
+		border-radius: 22px;
+		width: min(90vw, 390px);
+		max-height: 85dvh;
+		background: var(--color-surface);
+		color: var(--color-text);
+	}
+	dialog::backdrop {
+		background: rgb(18 28 26 / 52%);
+	}
+	.notice-body {
+		padding: 26px;
+		line-height: 1.5;
+	}
+	.notice-body h2 {
+		margin: 0 32px 16px 0;
+		font-size: 1.35rem;
+		line-height: 1.2;
+	}
+	.notice-body p {
+		margin: 14px 0;
+	}
+	.dismiss,
+	.confirm,
+	.explain {
+		cursor: pointer;
+		background: transparent;
+		color: inherit;
+		border: none;
+		font: inherit;
+		min-height: 44px;
+	}
+	.dismiss {
+		position: absolute;
+		right: 9px;
+		top: 9px;
+		width: 44px;
+		font-size: 26px;
+	}
+	.confirm {
+		width: 100%;
+		border-radius: 14px;
+		background: var(--color-text);
+		color: var(--color-surface);
+		font-weight: 600;
+	}
+	.explain {
+		text-decoration: underline;
+		text-underline-offset: 3px;
+		font-size: 0.9rem;
+		padding: 0;
+	}
+
 	.page {
 		min-height: 100vh;
 		padding: 24px var(--space-page-x) 36px;

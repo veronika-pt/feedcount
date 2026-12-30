@@ -117,7 +117,7 @@ test('completion survives reload with the entered weight and bottles available t
 	assert.equal('age' in saved, false);
 	const energy = getDailyEnergyTarget(saved, referenceDate);
 	assert.equal(energy?.ageMonths, 6);
-	assert.equal(energy?.kcalPerDay, 583);
+	assert.equal(energy?.kcalPerDay, 547);
 	const target = getDailyFormulaTargetMl(energy?.kcalPerDay, saved.formulaKcalPer100ml);
 	assert.ok(target && target > 0);
 	const suggestions = getBottleDistributionSuggestions({
@@ -162,14 +162,22 @@ test('a failed persistence write cannot mark onboarding complete in memory', () 
 });
 
 test('baby details reject invalid, future, and unsupported birth dates using the calculation age range', () => {
-	for (const birthDate of ['', '2026-02-30', '2026-13-01', '2026-09-17', '2025-08-16']) {
+	for (const birthDate of [
+		'',
+		'2026-02-30',
+		'2026-13-01',
+		'2026-09-17',
+		'2025-08-16',
+		'2025-09-16',
+		'2025-08-17'
+	]) {
 		assert.equal(
 			validateBabyDetails({ ...validSetup, birthDate }, referenceDate).isValid,
 			false,
 			birthDate
 		);
 	}
-	for (const birthDate of ['2026-09-16', '2025-09-16', '2025-08-17']) {
+	for (const birthDate of ['2026-09-16', '2025-09-17']) {
 		assert.equal(
 			validateBabyDetails({ ...validSetup, birthDate }, referenceDate).isValid,
 			true,
@@ -365,21 +373,21 @@ test('legacy mixed and missing modes load as formula only without losing profile
 	}
 });
 
-test('each completed-month band matches FAO Table 3.3 formula-fed boys, girls and mean columns', () => {
-	// Independently transcribed source rows 1–12 (kcal/kg/day), not derived from app data.
+test('each completed-month band matches EFSA Table 1 and the derived average', () => {
+	// EFSA Table 1, kcal/kg/day. Third column is the expected FeedCount average.
 	const sourceRows = [
-		[122, 117, 120],
-		[110, 108, 109],
-		[100, 101, 100],
-		[86, 89, 87],
-		[85, 87, 86],
-		[83, 85, 84],
-		[81, 81, 81],
-		[81, 81, 81],
-		[81, 81, 81],
-		[82, 81, 81],
-		[82, 81, 81],
-		[82, 81, 81]
+		[109, 103, 106],
+		[112, 107, 109.5],
+		[95, 92, 93.5],
+		[78, 79, 78.5],
+		[78, 79, 78.5],
+		[78, 78, 78],
+		[76, 75, 75.5],
+		[76, 76, 76],
+		[77, 76, 76.5],
+		[77, 76, 76.5],
+		[79, 77, 78],
+		[79, 77, 78]
 	];
 	const sexes = /** @type {const} */ (['male', 'female', 'unspecified']);
 	for (let month = 0; month < 12; month++) {
@@ -407,18 +415,37 @@ test('Sara screenshot inputs use formula-fed reference and retain correct remain
 		formulaKcalPer100ml: 68
 	};
 	const energy = getDailyEnergyTarget(input, new Date('2026-10-15T12:00:00'));
-	assert.equal(energy?.kcalPerKgPerDay, 81);
-	assert.equal(energy?.kcalPerDay, 810);
+	assert.equal(energy?.kcalPerKgPerDay, 76);
+	assert.equal(energy?.kcalPerDay, 760);
 	const dailyMl = getDailyFormulaTargetMl(energy?.kcalPerDay, 68);
-	assert.equal(dailyMl, 1191);
+	assert.equal(dailyMl, 1118);
 	const remainingMl = getRemainingFormulaMl(dailyMl, 240);
-	assert.equal(remainingMl, 951);
+	assert.equal(remainingMl, 878);
 	const suggestions = getBottleDistributionSuggestions({
 		remainingFormulaMl: remainingMl,
 		bottleSizesMl: [180, 210, 240],
 		feedCount: 4
 	});
-	assert.deepEqual(suggestions[0].bottlesMl, [240, 240, 240, 240]);
-	assert.equal(suggestions[0].totalMl, 960);
-	assert.equal(suggestions[0].differenceMl, 9);
+	assert.deepEqual(suggestions[0].bottlesMl, [210, 210, 240, 240]);
+	assert.equal(suggestions[0].totalMl, 900);
+	assert.equal(suggestions[0].differenceMl, 22);
+});
+
+test('older complete profiles retain their data and explicit flags, without estimates', () => {
+	for (const flag of [undefined, true, false]) {
+		const profile = { ...validSetup, birthDate: '2025-09-16', onboardingCompleted: flag };
+		storage.set('feedcount-setup', JSON.stringify(profile));
+		assert.deepEqual(loadSetup(), { ...profile, onboardingCompleted: flag ?? true });
+		assert.equal(getDailyEnergyTarget(loadSetup()), null);
+		assert.equal(storage.get('feedcount-setup'), JSON.stringify(profile));
+	}
+});
+test('notice distinguishes first setup from an acknowledged migration', async () => {
+	const { noticeState, acknowledgeCalculation } =
+		await import('../src/lib/storage/calculationNotice.js');
+	assert.equal(noticeState(), 'pending');
+	acknowledgeCalculation();
+	assert.equal(noticeState(), 'dismissed');
+	acknowledgeCalculation(true);
+	assert.equal(noticeState(), 'new');
 });
